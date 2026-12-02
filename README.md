@@ -40,7 +40,7 @@ The app is intentionally simple: plain Java and XML, no account, no internet, an
 - **Language / UI:** Java 17, XML layouts, AndroidX AppCompat and Material Components
 - **Storage:** SQLite through `SQLiteOpenHelper` (two tables: `tasks` and `classes`)
 - **Background work:** `AlarmManager`, `BroadcastReceiver`, a started `Service`, notifications with action buttons, and an `AppWidgetProvider`
-- **Supported Android versions:** Android 7.0 (API 24) up to Android 16 (API 36)
+- **Android versions:** designed for Android 7.0 (API 24) up to Android 16 (API 36); tested on Android 16 only
 - **Tools:** Android Studio, Gradle 8.14.3, Android Gradle Plugin 8.12.0
 
 ### Architecture
@@ -120,7 +120,7 @@ flowchart TB
 
 **When a reminder rings.** `AlarmManager` sends the broadcast to `ReminderReceiver`, which loads the task or class, skips completed or deleted tasks, and shows the notification through `NotificationHelper`. For classes it immediately schedules next week's reminder.
 
-**Done and Snooze.** The notification buttons send a broadcast to `NotificationActionReceiver`. **Done** marks the task completed and cancels its alarm. **Snooze** sets a one-time alarm 10 minutes later with a *separate* request code, so snoozing a class never removes next week's class reminder.
+**Done and Snooze.** The notification buttons send a broadcast to `NotificationActionReceiver`. **Done** marks the task completed and cancels its alarm. **Snooze** sets a one-time alarm 10 minutes later with a *separate* request code, so snoozing a class does not remove next week's class reminder, and opening the app keeps a pending snooze. A snooze is lost if the phone restarts.
 
 **After a restart.** Android deletes all alarms when the phone restarts. `BootReceiver` listens for `BOOT_COMPLETED` and starts `ReminderService`, which reads every task and class on a background thread, sets their alarms again and stops itself.
 
@@ -136,14 +136,16 @@ flowchart TB
 
 ## Testing
 
-- **17 manual test cases** on the Android Emulator (Pixel 6, Android 16), covering tasks, classes, input validation, reminders, restart, sharing, the dashboard, Done/Snooze and the widget. All passed. Reminder times were checked with `adb shell dumpsys alarm`.
+- **17 manual test cases** on the Android Emulator (Pixel 6, Android 16), covering tasks, classes, input validation, reminders, restart, sharing, the dashboard, Done/Snooze and the widget. 16 passed; sharing was confirmed partly (the share sheet showed the right text and Messages opened, but the emulator has no contacts). Not tested on a real phone. Reminder times were checked with `adb shell dumpsys alarm`.
 - **8 JUnit unit tests** for the dashboard logic in `app/src/test/.../DashboardLogicTest.java` (ranking, deadline wording, next class). They run on the computer without a phone. All passed.
 
 Problems we found during testing and fixed:
 
-1. On Android 15+ apps are drawn edge-to-edge, so content went under the system bars. We added `InsetsHelper`, which adds the right padding on every screen.
-2. On Android 14+ exact alarms are off by default, so reminders could be up to an hour late. We added `USE_EXACT_ALARM` and confirmed that the alarms became exact.
-3. Snoozing a class could have replaced next week's class reminder. Snoozed alarms now use their own request code.
+1. On new Android versions apps are drawn edge-to-edge, and our text touched the screen edges. We added `InsetsHelper`, which adds the right padding on every screen.
+2. On our Android 16 emulator the system gave alarms a one-hour window, so reminders could be late. We added `USE_EXACT_ALARM` and confirmed that the window became zero.
+3. Opening the app cancelled a snoozed reminder, because all reminders are scheduled again at launch. Now only the normal alarm is replaced.
+
+Not explained: the app showed "isn't responding" once on the emulator, right after a build and install. It did not happen again in seven more launches.
 
 ---
 

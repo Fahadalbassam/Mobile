@@ -33,10 +33,12 @@ public final class ReminderScheduler {
     // ---------------------------------------------------------------- Tasks
 
     public static void scheduleTask(Context context, Task task) {
-        cancelTask(context, task.id);
         if (task.completed || task.reminderMinutes == Task.NO_REMINDER) {
+            cancelTask(context, task.id); // no more reminders, including a snoozed one
             return;
         }
+        // Replace only the normal alarm: a snoozed reminder must survive opening the app.
+        cancel(context, pendingIntent(context, TYPE_TASK, task.id, false));
         long when = task.dueDate - task.reminderMinutes * MINUTE;
         if (when <= System.currentTimeMillis()) {
             return; // reminder time already passed
@@ -52,10 +54,12 @@ public final class ReminderScheduler {
     // -------------------------------------------------------------- Classes
 
     public static void scheduleClass(Context context, ClassSession session) {
-        cancelClass(context, session.id);
         if (session.reminderMinutes == Task.NO_REMINDER) {
+            cancelClass(context, session.id); // no more reminders, including a snoozed one
             return;
         }
+        // Replace only the normal alarm: a snoozed reminder must survive opening the app.
+        cancel(context, pendingIntent(context, TYPE_CLASS, session.id, false));
         long when = nextClassReminderTime(session, System.currentTimeMillis());
         setAlarm(context, when, pendingIntent(context, TYPE_CLASS, session.id, false));
     }
